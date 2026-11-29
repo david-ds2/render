@@ -1,0 +1,65 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.18.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site/scram _site/baremux _site/libcurl
+          cp -R public/. _site/
+
+          node --input-type=module <<'EOF'
+          import { cp } from "node:fs/promises";
+          import { scramjetPath } from "@mercuryworkshop/scramjet/path";
+          import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
+          import { libcurlPath } from "@mercuryworkshop/libcurl-transport";
+
+          await cp(scramjetPath, "_site/scram", { recursive: true });
+          await cp(baremuxPath, "_site/baremux", { recursive: true });
+          await cp(libcurlPath, "_site/libcurl", { recursive: true });
+          EOF
+
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
