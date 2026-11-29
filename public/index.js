@@ -32,6 +32,7 @@ form.addEventListener("submit", async (event) => {
 		await registerSW();
 
 		const url = search(address.value, searchEngine.value);
+
 		await connection.setTransport(asset("./libcurl/index.mjs"), [
 			{ websocket: wispUrl },
 		]);
